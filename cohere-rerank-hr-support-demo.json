@@ -1,0 +1,809 @@
+{
+  "name": "Cohere Rerank HR Support Demo",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "e070a03a-9310-4cc3-9c6f-0277af93e0e5",
+      "name": "Run Ingest + Benchmark",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Synthetic HR/payroll policy corpus for a fictional company (Maple Ridge Logistics).\n// Several documents are deliberate \"hard negatives\": they share vocabulary with\n// the right answer but answer a different question.\nconst docs = [\n  { doc_id: 'pay-01', category: 'payroll', title: 'Pay schedule - Ontario employees', text: 'Employees based in Ontario are paid bi-weekly, every second Friday, by direct deposit. Timesheets must be approved by 5 p.m. on the Tuesday before payday. If payday falls on a statutory holiday, pay is deposited on the previous business day.' },\n  { doc_id: 'pay-02', category: 'payroll', title: 'Pay schedule - Quebec employees', text: 'Employees based in Quebec are paid weekly, every Thursday, by direct deposit. Timesheets must be approved by noon on the Monday of the pay week. Pay statements for Quebec employees are issued in French and English.' },\n  { doc_id: 'pay-03', category: 'payroll', title: 'Pay errors and off-cycle corrections', text: 'If you are underpaid by more than $200 on a regular pay, Payroll issues an off-cycle payment within three business days of the error being confirmed. Underpayments of $200 or less are corrected on your next regular pay. Report the error through the HR portal with your pay statement attached.' },\n  { doc_id: 'pay-04', category: 'payroll', title: 'Changing your direct deposit account', text: 'Update your banking details in the HR portal under Pay > Payment Elections. Changes submitted before the timesheet approval cutoff apply to the next pay; changes submitted after the cutoff apply to the pay after that. Keep your old account open until the first deposit reaches the new account.' },\n  { doc_id: 'pay-05', category: 'payroll', title: 'Year-end tax slips (T4 and RL-1)', text: 'T4 slips, and RL-1 slips for Quebec employees, are published to the HR portal by the last day of February for the previous tax year. Former employees receive their slips by mail. Reprints of slips from earlier years can be downloaded from Pay > Tax Documents.' },\n  { doc_id: 'pay-06', category: 'payroll', title: 'Overtime pay', text: 'Hourly employees earn overtime at 1.5 times their regular rate for hours worked beyond 44 in a work week, in line with the Ontario Employment Standards Act. Overtime must be pre-approved by your manager in the scheduling system. Salaried managers are not eligible for overtime pay.' },\n  { doc_id: 'pay-07', category: 'payroll', title: 'Shift premiums', text: 'Employees working night shifts between 11 p.m. and 7 a.m. receive a shift premium of $2.00 per hour. Weekend shifts receive a premium of $1.50 per hour. Shift premiums are paid on top of the regular rate and are not multiplied when overtime applies.' },\n  { doc_id: 'lv-01', category: 'leave', title: 'Vacation entitlement', text: 'Full-time employees receive three weeks of paid vacation per year after their first year of service, and four weeks after five years of service. Vacation accrues each pay period and is visible in the HR portal under Time Off.' },\n  { doc_id: 'lv-02', category: 'leave', title: 'Vacation pay on termination', text: 'When employment ends for any reason, all accrued and unused vacation is paid out on the final pay. The final pay is issued within seven days of the last day worked or on the next regular payday, whichever is later.' },\n  { doc_id: 'lv-03', category: 'leave', title: 'Vacation carryover', text: 'Up to five unused vacation days may be carried into the next calendar year. Carried-over days must be taken by March 31; any carried-over days not used by then are paid out on the April pay. Requests to carry over more than five days need HR Director approval.' },\n  { doc_id: 'lv-04', category: 'leave', title: 'Parental leave top-up', text: 'Employees with one year of continuous service who take maternity or parental leave receive a top-up of their Employment Insurance benefits to 75% of regular weekly earnings for up to 17 weeks. Apply through HR at least four weeks before the leave starts.' },\n  { doc_id: 'lv-05', category: 'leave', title: 'Sick and personal emergency days', text: 'Employees receive six paid sick or personal emergency days per calendar year. Unused sick days do not carry over and are not paid out. A medical note is only required for absences longer than three consecutive days.' },\n  { doc_id: 'ben-01', category: 'benefits', title: 'Benefits enrollment window', text: 'New employees must enroll in health and dental benefits within 30 days of their start date. If you miss this window, you can only enroll at the annual open enrollment in November or within 31 days of a qualifying life event.' },\n  { doc_id: 'ben-02', category: 'benefits', title: 'Adding a dependent after a life event', text: 'After a birth, adoption, marriage or new common-law relationship, you have 31 days from the event to add the new dependent to your health and dental coverage. Submit the change in the HR portal with supporting documentation such as a birth certificate.' },\n  { doc_id: 'ben-03', category: 'benefits', title: 'Health spending account', text: 'Each full-time employee receives a $750 health spending account per calendar year for eligible medical expenses not covered by the health plan. Unused balances carry forward for one year and then expire.' },\n  { doc_id: 'it-01', category: 'it', title: 'HR portal password reset', text: 'If you are locked out of the HR portal, use the Forgot Password link on the sign-in page. After three failed resets, contact the IT service desk. Payroll staff cannot reset portal passwords.' },\n  { doc_id: 'exp-01', category: 'expenses', title: 'Expense reimbursement', text: 'Submit business expenses, including client meals, in the expense tool within 60 days with itemized receipts. Approved expenses are reimbursed on the next regular pay after approval, as a separate non-taxable line on your pay statement.' }\n];\nreturn docs.map(d => ({ json: d }));"
+      },
+      "id": "22152b71-0b84-4779-af3d-6660db0d238b",
+      "name": "Build HR Policy Corpus",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "id",
+          "value": "hr_policy_kb"
+        },
+        "clearStore": true
+      },
+      "id": "6ded1cfa-c041-42a2-8d76-1f64a6837c6b",
+      "name": "Index Policies",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [
+        528,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "embed-english-v3.0"
+      },
+      "id": "01fbae06-6ebf-485f-9e44-f2f246b8dba0",
+      "name": "Cohere Embed (ingest)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsCohere",
+      "typeVersion": 1,
+      "position": [
+        480,
+        224
+      ],
+      "credentials": {
+        "cohereApi": {
+          "name": "Cohere account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.title }}. {{ $json.text }}",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "doc_id",
+                "value": "={{ $json.doc_id }}"
+              },
+              {
+                "name": "title",
+                "value": "={{ $json.title }}"
+              },
+              {
+                "name": "category",
+                "value": "={{ $json.category }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "b828fe97-ade3-4834-aa4c-41de8e88ab23",
+      "name": "Policy Document Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        640,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Employee-style questions, phrased the way people actually write tickets,\n// each labelled with the single policy document that answers it.\nconst questions = [\n  { qid: 'q01', question: 'My last paycheque was short by about $350. Do I have to wait two weeks to get it fixed?', expected_doc_id: 'pay-03' },\n  { qid: 'q02', question: 'I just had a baby. How long do I have to add her to my health plan?', expected_doc_id: 'ben-02' },\n  { qid: 'q03', question: 'Can I roll unused vacation days into next year?', expected_doc_id: 'lv-03' },\n  { qid: 'q04', question: 'I am leaving the company next month. What happens to the vacation I have not taken?', expected_doc_id: 'lv-02' },\n  { qid: 'q05', question: 'When do I start getting time-and-a-half?', expected_doc_id: 'pay-06' },\n  { qid: 'q06', question: 'I work out of the Toronto warehouse. What day of the week do I get paid?', expected_doc_id: 'pay-01' },\n  { qid: 'q07', question: 'Where can I get a copy of my tax slip from two years ago?', expected_doc_id: 'pay-05' },\n  { qid: 'q08', question: 'I switched banks. When will my pay start going to the new account?', expected_doc_id: 'pay-04' },\n  { qid: 'q09', question: 'Does the company add anything on top of EI while I am on mat leave?', expected_doc_id: 'lv-04' },\n  { qid: 'q10', question: 'How many weeks of holidays do I get after six years here?', expected_doc_id: 'lv-01' },\n  { qid: 'q11', question: 'I missed signing up for benefits when I started. Can I still join?', expected_doc_id: 'ben-01' },\n  { qid: 'q12', question: 'I paid for a client dinner. When do I get that money back?', expected_doc_id: 'exp-01' }\n];\nreturn questions.map(q => ({ json: q }));"
+      },
+      "id": "241dec72-be0f-44c0-8c91-af71f3a699ba",
+      "name": "Load Eval Questions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        848,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Compares vector-only top 3 with vector top 10 reranked to top 3.\n// Hit@1: right policy ranked first. Hit@3: right policy anywhere in what the LLM sees.\n// MRR: mean of 1/rank of the right policy (0 if missing).\nconst rows = $input.all().map(i => i.json);\nconst rankOf = (ids, id) => { const i = (ids || []).indexOf(id); return i === -1 ? null : i + 1; };\nconst summarize = (key) => {\n  let hit1 = 0, hit3 = 0, rr = 0;\n  for (const r of rows) {\n    const rank = rankOf(r[key], r.expected_doc_id);\n    if (rank === 1) hit1++;\n    if (rank !== null && rank <= 3) hit3++;\n    if (rank !== null) rr += 1 / rank;\n  }\n  const n = rows.length || 1;\n  return { hit_at_1: +(hit1 / n).toFixed(3), hit_at_3: +(hit3 / n).toFixed(3), mrr: +(rr / n).toFixed(3) };\n};\nconst perQuestion = rows.map(r => ({\n  qid: r.qid,\n  question: r.question,\n  expected: r.expected_doc_id,\n  vector_only_rank: rankOf(r.baseline_ids, r.expected_doc_id),\n  reranked_rank: rankOf(r.reranked_ids, r.expected_doc_id),\n  vector_only_top3: (r.baseline_ids || []).join(', '),\n  reranked_top3: (r.reranked_ids || []).join(', ')\n}));\nreturn [{ json: {\n  questions_evaluated: rows.length,\n  vector_only: summarize('baseline_ids'),\n  vector_plus_rerank: summarize('reranked_ids'),\n  improved: perQuestion.filter(p => (p.reranked_rank ?? 99) < (p.vector_only_rank ?? 99)).map(p => p.qid),\n  regressed: perQuestion.filter(p => (p.reranked_rank ?? 99) > (p.vector_only_rank ?? 99)).map(p => p.qid),\n  per_question: perQuestion\n} }];"
+      },
+      "id": "ff438abd-4101-40f6-97ad-61407549a331",
+      "name": "Compute Retrieval Metrics",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1328,
+        -224
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "load",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "id",
+          "value": "hr_policy_kb"
+        },
+        "prompt": "={{ $json.question }}",
+        "topK": 3
+      },
+      "id": "18c7ef07-0ba4-41ae-ba58-570ab925ed78",
+      "name": "Vector Search Only (top 3)",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [
+        1328,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "embed-english-v3.0"
+      },
+      "id": "1e0d0484-9be3-4136-9039-7f7ebca56042",
+      "name": "Cohere Embed (query)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsCohere",
+      "typeVersion": 1,
+      "position": [
+        1408,
+        368
+      ],
+      "credentials": {
+        "cohereApi": {
+          "name": "Cohere account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "baseline",
+        "options": {}
+      },
+      "id": "dfc4b105-dcf5-45df-b121-06784aa1bb2b",
+      "name": "Collect Baseline Results",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        1568,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "load",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "id",
+          "value": "hr_policy_kb"
+        },
+        "prompt": "={{ $('Loop Over Questions').first().json.question }}",
+        "topK": 10,
+        "useReranker": true
+      },
+      "id": "5d0c8153-05b0-48c6-a995-757e51faec66",
+      "name": "Vector Top 10 + Rerank to 3",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [
+        1808,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "embed-english-v3.0"
+      },
+      "id": "efb792ca-0e84-493a-a101-1d40804d8e58",
+      "name": "Cohere Embed (query, rerank path)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsCohere",
+      "typeVersion": 1,
+      "position": [
+        1808,
+        368
+      ],
+      "credentials": {
+        "cohereApi": {
+          "name": "Cohere account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "d29ed277-daca-42b1-b2ce-cd7a198179c9",
+      "name": "Cohere Rerank (benchmark)",
+      "type": "@n8n/n8n-nodes-langchain.rerankerCohere",
+      "typeVersion": 1,
+      "position": [
+        1968,
+        368
+      ],
+      "credentials": {
+        "cohereApi": {
+          "name": "Cohere account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "reranked",
+        "options": {}
+      },
+      "id": "aab9bdb7-9f76-4490-8d54-c2b99338cf1c",
+      "name": "Collect Reranked Results",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        2048,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r-qid",
+              "name": "qid",
+              "value": "={{ $('Loop Over Questions').first().json.qid }}",
+              "type": "string"
+            },
+            {
+              "id": "r-question",
+              "name": "question",
+              "value": "={{ $('Loop Over Questions').first().json.question }}",
+              "type": "string"
+            },
+            {
+              "id": "r-expected",
+              "name": "expected_doc_id",
+              "value": "={{ $('Loop Over Questions').first().json.expected_doc_id }}",
+              "type": "string"
+            },
+            {
+              "id": "r-baseline",
+              "name": "baseline_ids",
+              "value": "={{ $('Collect Baseline Results').first().json.baseline.map(r => (r.document?.metadata?.doc_id ?? r.metadata?.doc_id)) }}",
+              "type": "array"
+            },
+            {
+              "id": "r-baseline-scores",
+              "name": "baseline_scores",
+              "value": "={{ $('Collect Baseline Results').first().json.baseline.map(r => r.score) }}",
+              "type": "array"
+            },
+            {
+              "id": "r-reranked",
+              "name": "reranked_ids",
+              "value": "={{ $json.reranked.map(r => (r.document?.metadata?.doc_id ?? r.metadata?.doc_id)) }}",
+              "type": "array"
+            },
+            {
+              "id": "r-reranked-scores",
+              "name": "reranked_scores",
+              "value": "={{ $json.reranked.map(r => r.score) }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "331acb2f-76fc-4ebc-9a69-eb9e567960a5",
+      "name": "Record Question Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2288,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "11f30c43-fe6b-4c3c-a4df-57aa88f068c9",
+      "name": "Loop Over Questions",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1088,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseMode": "lastNode"
+        }
+      },
+      "id": "11cb87d2-5d3e-4ee3-9a95-2e52bba2352b",
+      "name": "Employee Question",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        704
+      ],
+      "webhookId": "679bf676-7fa6-47bb-a5e2-467bbd7fe406"
+    },
+    {
+      "parameters": {
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "d3a43ee2-9d00-4728-ada2-033f195020b1",
+      "name": "Cohere Command A",
+      "type": "@n8n/n8n-nodes-langchain.lmChatCohere",
+      "typeVersion": 1,
+      "position": [
+        192,
+        928
+      ],
+      "credentials": {
+        "cohereApi": {
+          "name": "Cohere account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "embed-english-v3.0"
+      },
+      "id": "9ca9c21f-f42a-436d-9ef4-0696a8e2d42d",
+      "name": "Cohere Embed (chat)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsCohere",
+      "typeVersion": 1,
+      "position": [
+        480,
+        1264
+      ],
+      "credentials": {
+        "cohereApi": {
+          "name": "Cohere account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "d2b051b4-2bd5-4151-959c-6c2a81ad9c63",
+      "name": "Cohere Rerank (chat)",
+      "type": "@n8n/n8n-nodes-langchain.rerankerCohere",
+      "typeVersion": 1,
+      "position": [
+        672,
+        1264
+      ],
+      "credentials": {
+        "cohereApi": {
+          "name": "Cohere account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Retrieval Is the Product: Cohere Rerank demo\n**Synthetic data only.** Maple Ridge Logistics is fictional, and its 17 HR/payroll policies include deliberate near-misses (Ontario vs Quebec pay, overtime vs shift premiums, vacation carryover vs payout).\n\n1. Click **Run Ingest + Benchmark** first. It embeds the policies with Cohere Embed into an in-memory store (hr_policy_kb) and then scores 12 employee questions two ways:\n   - **Vector only:** top 3 by cosine similarity\n   - **Vector + Rerank:** top 10 by similarity, reordered by Cohere Rerank v3.5 to the top 3\n2. Read **Compute Retrieval Metrics** for Hit@1, Hit@3 and MRR for each approach.\n3. Then open the chat on **Employee Question** to try the agent, which uses the reranked retrieval.\n\nThe in-memory store is cleared when n8n restarts, so re-run step 1 after a restart.",
+        "height": 420,
+        "width": 620,
+        "color": 4
+      },
+      "id": "5afbd797-95c8-473b-80bc-08346cb0e653",
+      "name": "Sticky Note 51c25569",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -48,
+        -560
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 20
+      },
+      "id": "075db070-ced9-43f3-87d7-05f170128a30",
+      "name": "Pace for Trial Rate Limit",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2528,
+        144
+      ],
+      "webhookId": "27354757-463d-455d-9032-7a61ce235fb5",
+      "notes": "Cohere trial keys allow 10 calls/minute; each question makes 3 (two query embeddings + one rerank). Set to 0 or delete with a production key."
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemPromptTemplate": "You are the HR and payroll support assistant for Maple Ridge Logistics. Answer the employee's question using only the policy excerpts below. Keep the answer to two to four sentences, state any deadline, amount or condition exactly as the policy says, and end with the title of the policy you used in brackets. If the excerpts do not answer the question, say so plainly and tell the employee to open a ticket with HR. Never guess about pay amounts, dates or eligibility.\n\nPolicy excerpts:\n{context}"
+        }
+      },
+      "id": "dbdd3510-7b0b-4b45-865f-f8b1aed8c19d",
+      "name": "HR Policy Q&A",
+      "type": "@n8n/n8n-nodes-langchain.chainRetrievalQa",
+      "typeVersion": 1.7,
+      "position": [
+        304,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "topK": 10
+      },
+      "id": "175c709b-0d2f-4013-abf7-f6292675dcd6",
+      "name": "Policy Retriever (top 10)",
+      "type": "@n8n/n8n-nodes-langchain.retrieverVectorStore",
+      "typeVersion": 1,
+      "position": [
+        384,
+        928
+      ]
+    },
+    {
+      "parameters": {
+        "memoryKey": {
+          "__rl": true,
+          "mode": "id",
+          "value": "hr_policy_kb"
+        },
+        "useReranker": true
+      },
+      "id": "877e20ff-6182-4917-87ba-c5e033b4285f",
+      "name": "HR Policy Store (reranked)",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [
+        560,
+        1072
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "reply-output",
+              "name": "output",
+              "type": "string",
+              "value": "={{ $json.response }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0e7693b8-9fa4-4e2a-9a65-42442cd93506",
+      "name": "Format Chat Reply",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        624,
+        704
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Run Ingest + Benchmark": {
+      "main": [
+        [
+          {
+            "node": "Build HR Policy Corpus",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build HR Policy Corpus": {
+      "main": [
+        [
+          {
+            "node": "Index Policies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Index Policies": {
+      "main": [
+        [
+          {
+            "node": "Load Eval Questions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cohere Embed (ingest)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Index Policies",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Policy Document Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Index Policies",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Eval Questions": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Questions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vector Search Only (top 3)": {
+      "main": [
+        [
+          {
+            "node": "Collect Baseline Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cohere Embed (query)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Vector Search Only (top 3)",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Baseline Results": {
+      "main": [
+        [
+          {
+            "node": "Vector Top 10 + Rerank to 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vector Top 10 + Rerank to 3": {
+      "main": [
+        [
+          {
+            "node": "Collect Reranked Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cohere Embed (query, rerank path)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Vector Top 10 + Rerank to 3",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cohere Rerank (benchmark)": {
+      "ai_reranker": [
+        [
+          {
+            "node": "Vector Top 10 + Rerank to 3",
+            "type": "ai_reranker",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Reranked Results": {
+      "main": [
+        [
+          {
+            "node": "Record Question Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Questions": {
+      "main": [
+        [
+          {
+            "node": "Compute Retrieval Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Vector Search Only (top 3)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Question Result": {
+      "main": [
+        [
+          {
+            "node": "Pace for Trial Rate Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pace for Trial Rate Limit": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Questions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Employee Question": {
+      "main": [
+        [
+          {
+            "node": "HR Policy Q&A",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HR Policy Q&A": {
+      "main": [
+        [
+          {
+            "node": "Format Chat Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cohere Command A": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "HR Policy Q&A",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Policy Retriever (top 10)": {
+      "ai_retriever": [
+        [
+          {
+            "node": "HR Policy Q&A",
+            "type": "ai_retriever",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HR Policy Store (reranked)": {
+      "ai_vectorStore": [
+        [
+          {
+            "node": "Policy Retriever (top 10)",
+            "type": "ai_vectorStore",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cohere Embed (chat)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "HR Policy Store (reranked)",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cohere Rerank (chat)": {
+      "ai_reranker": [
+        [
+          {
+            "node": "HR Policy Store (reranked)",
+            "type": "ai_reranker",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [
+    {
+      "id": "0c3a037d-347f-4f14-9b42-8b0f72bacb13",
+      "name": "1. Ingest policies",
+      "nodeIds": [
+        "22152b71-0b84-4779-af3d-6660db0d238b",
+        "6ded1cfa-c041-42a2-8d76-1f64a6837c6b",
+        "01fbae06-6ebf-485f-9e44-f2f246b8dba0",
+        "b828fe97-ade3-4834-aa4c-41de8e88ab23"
+      ],
+      "description": "Builds 17 synthetic HR/payroll policies and embeds them with Cohere Embed v3 into the in-memory store hr_policy_kb"
+    },
+    {
+      "id": "47946f2c-169f-49fa-8035-2eff02683e52",
+      "name": "2. Retrieval benchmark",
+      "nodeIds": [
+        "241dec72-be0f-44c0-8c91-af71f3a699ba",
+        "11f30c43-fe6b-4c3c-a4df-57aa88f068c9",
+        "18c7ef07-0ba4-41ae-ba58-570ab925ed78",
+        "1e0d0484-9be3-4136-9039-7f7ebca56042",
+        "dfc4b105-dcf5-45df-b121-06784aa1bb2b",
+        "5d0c8153-05b0-48c6-a995-757e51faec66",
+        "efb792ca-0e84-493a-a101-1d40804d8e58",
+        "d29ed277-daca-42b1-b2ce-cd7a198179c9",
+        "aab9bdb7-9f76-4490-8d54-c2b99338cf1c",
+        "331acb2f-76fc-4ebc-9a69-eb9e567960a5",
+        "075db070-ced9-43f3-87d7-05f170128a30",
+        "ff438abd-4101-40f6-97ad-61407549a331"
+      ],
+      "description": "12 labelled questions: vector-only top 3 vs vector top 10 reranked by Cohere Rerank to 3; reports Hit@1, Hit@3, MRR"
+    },
+    {
+      "id": "dc3aedc7-6fe9-4b34-9fdc-767764120817",
+      "name": "3. HR support assistant",
+      "nodeIds": [
+        "dbdd3510-7b0b-4b45-865f-f8b1aed8c19d",
+        "0e7693b8-9fa4-4e2a-9a65-42442cd93506",
+        "d3a43ee2-9d00-4728-ada2-033f195020b1",
+        "175c709b-0d2f-4013-abf7-f6292675dcd6",
+        "877e20ff-6182-4917-87ba-c5e033b4285f",
+        "9ca9c21f-f42a-436d-9ef4-0696a8e2d42d",
+        "d2b051b4-2bd5-4151-959c-6c2a81ad9c63"
+      ],
+      "description": "Always retrieves first: vector top 10, Cohere Rerank to 3, then Command A answers only from those policies or escalates to HR"
+    }
+  ],
+  "tags": []
+}
